@@ -6,6 +6,16 @@
 #
 # One-time setup: Settings -> Pages -> Build and deployment -> Source:
 # "GitHub Actions". Without that, this workflow runs but nothing is served.
+#
+# Version note: upload-pages-artifact and deploy-pages must stay on MATCHING
+# major versions. v5 uploads through upload-artifact v7, which a v4 deployer
+# cannot see - that mismatch fails with "No artifacts named github-pages were
+# found" even though the upload step reports success.
+#
+# Upload and deploy are also kept in separate jobs on purpose. When they share
+# a job, the deploy step can query for the artifact before it is visible and
+# fail the same way; splitting them means the artifact is finalised before the
+# deploy job starts.
 
 name: Deploy to GitHub Pages
 
@@ -25,23 +35,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
 
       - name: Configure Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Upload public/ as the site
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: public
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
